@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>영작 훈련 프로그램</title>
+<style>
+  :root {
+    --bg: #f7f6f2; --surface: #ffffff; --text: #22211f; --muted: #6b6860;
+    --accent: #2f6fdb; --ok: #2e8b57; --warn: #c2410c; --border: #e4e1d8;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1b1b1a; --surface: #252523; --text: #ece9e2; --muted: #a09d94;
+      --accent: #6ea2ff; --ok: #4fbf7f; --warn: #ff9a5c; --border: #3a3936;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1b1b1a; --surface: #252523; --text: #ece9e2; --muted: #a09d94;
+    --accent: #6ea2ff; --ok: #4fbf7f; --warn: #ff9a5c; --border: #3a3936;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  body { padding: env(safe-area-inset-top, 0px) 16px env(safe-area-inset-bottom, 0px); }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 24px 0 48px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: .9rem; margin: 0 0 20px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .badge { font-size: .75rem; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .label { font-size: .8rem; color: var(--muted); margin: 14px 0 6px; font-weight: 600; }
+  .expr { font-weight: 700; color: var(--accent); font-size: 1rem; }
+  .korean { font-size: 1.15rem; line-height: 1.6; margin: 6px 0 0; min-height: 3em; }
+  textarea, input[type=text] { width: 100%; font: inherit; font-size: 1rem; line-height: 1.5;
+    padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+  textarea { min-height: 96px; resize: vertical; }
+  textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+  select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  button { font: inherit; font-size: .95rem; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  .answer { background: var(--bg); border-radius: 10px; padding: 12px 14px; font-size: 1.02rem; line-height: 1.6; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); }
+  ul.pit { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; font-size: .95rem; }
+  .stats { font-size: .9rem; color: var(--muted); }
+  .hidden { display: none !important; }
+  .progress { height: 6px; background: var(--border); border-radius: 999px; overflow: hidden; margin: 10px 0 18px; }
+  .progress > div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+  .tip { font-size: .9rem; color: var(--muted); margin-top: 10px; line-height: 1.6; }
+  .status { font-size: .9rem; color: var(--muted); margin-top: 10px; min-height: 1.2em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>영어 표현 체득 · 영작 훈련</h1>
+  <p class="sub">표현을 정하면 AI가 매번 새 문제를 냅니다. 직접 영어로 쓰거나 말해 보세요.</p>
+
+  <div class="card">
+    <div class="label" style="margin-top:0">학습 표현</div>
+    <div class="row">
+      <input type="text" id="exprInput" value="By the time ~ / had already" style="flex:1;min-width:200px">
+    </div>
+    <div class="row" style="margin-top:10px">
+      <select id="levelSel">
+        <option value="1">Level 1 · 짧은 기본 문장</option>
+        <option value="2" selected>Level 2 · 시간·장소·이유 추가</option>
+        <option value="3">Level 3 · 복합 문장</option>
+        <option value="4">Level 4 · 여러 시제·문법 결합</option>
+        <option value="5">Level 5 · 원어민 자연스러운 문장</option>
+      </select>
+      <button id="newBtn" class="primary">새 문제 받기</button>
+    </div>
+    <div class="status" id="genStatus"></div>
+  </div>
+
+  <div class="card" id="problemCard">
+    <div class="row">
+      <span class="stats" id="counter"></span>
+      <span class="stats" id="score"></span>
+    </div>
+    <div class="progress"><div id="bar"></div></div>
+
+    <div class="row">
+      <span class="badge" id="levelBadge">Level 2</span>
+    </div>
+    <div class="label">문제 (한글)</div>
+    <div class="korean" id="korean">아직 문제가 없습니다. "새 문제 받기"를 눌러 주세요.</div>
+
+    <div class="label">나의 영작</div>
+    <textarea id="input" placeholder="직접 입력하거나 🎤 버튼으로 말해 보세요" disabled></textarea>
+    <div class="btns">
+      <button id="micBtn" disabled>🎤 음성으로 말하기</button>
+      <button id="clearBtn">지우기</button>
+    </div>
+    <div class="tip" id="micStatus"></div>
+
+    <div class="btns">
+      <button class="primary" id="revealBtn" disabled>정답 보기</button>
+    </div>
+
+    <div id="feedback" class="hidden" style="margin-top:18px;">
+      <div class="label">학습 표현 예문</div>
+      <div class="answer" id="exampleBox"></div>
+
+      <div class="label">나의 답변</div>
+      <div class="answer" id="myAnswer"></div>
+
+      <div class="label">정답 및 추천 표현</div>
+      <div class="answer" id="modelAnswer"></div>
+
+      <div class="label">자주 틀리는 포인트</div>
+      <ul class="pit" id="pitfalls"></ul>
+
+      <div class="label">스스로 채점</div>
+      <div class="btns">
+        <button id="okBtn" class="ok">맞게 썼다</button>
+        <button id="ngBtn" class="warn">틀렸다</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="btns" style="margin-top:0">
+      <button id="nextBtn" class="primary" disabled>다음 문제</button>
+      <button id="reviewBtn">틀린 문제 다시 풀기</button>
+    </div>
+    <div class="tip">영작을 대화창에 붙여 넣으면 문법과 자연스러움을 더 자세히 채점받을 수 있어요.</div>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  let current = null;     // 현재 문제 {level, ko, example, model, pit}
+  let revealed = false;
+  let history = [];       // 지금까지 낸 한글 문제 (중복 방지)
+  let wrongPool = [];     // 틀린 문제 객체
+  let reviewMode = false;
+  let answered = 0, correct = 0;
+  let busy = false;
+  let sampleFn = null;
+
+  // ---------- AI 문제 생성 ----------
+  function buildPrompt(expr, level) {
+    const avoid = history.slice(-15).map(h => "- " + h).join("\n") || "- (없음)";
+    return `너는 한국인 학습자를 위한 영어 영작 선생님이다.
+학습 표현: "${expr}"
+
+아래 조건으로 영작 문제 1개를 만들어라.
+- 난이도: Level ${level} (1=짧고 단순, 2=시간·장소·이유 추가, 3=두 개 이상의 절, 4=여러 시제·문법 결합, 5=원어민이 실제로 쓰는 복잡한 문장)
+- 학습 표현이 자연스럽게 들어가는 문장 구조여야 한다.
+- 일상, 직장, 사회생활, 학업 중 무작위 상황을 골라라. 매번 다른 상황을 쓴다.
+- 아래 목록과 겹치지 않는 새로운 상황과 문장을 만든다.
+${avoid}
+
+반드시 아래 JSON 한 개만 출력하라. 설명, 머리말, 마크다운 코드블록(\`\`\`)을 붙이지 마라.
+{
+  "ko": "한글 문제 (영어 단어나 힌트 없이 한국어 문장만)",
+  "example": "학습 표현을 사용한 자연스러운 영어 예문 1개",
+  "model": "한글 문제에 대한 가장 자연스러운 정답 영어 문장",
+  "pit": ["자주 틀리는 포인트 1", "포인트 2", "포인트 3"]
+}
+pit 항목은 한국어로 짧게 쓰고, 이 문제에서 학습자가 실수하기 쉬운 문법·표현 위주로 적어라.`;
+  }
+
+  function parseJSON(text) {
+    const cleaned = text.replace(/```json|```/g, "").trim();
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    return JSON.parse(cleaned.slice(start, end + 1));
+  }
+
+  async function ensureSample() {
+    if (sampleFn !== null) return sampleFn;
+    try {
+      const claude = window.claude;
+      const s = claude && claude.use ? await claude.use("sample") : null;
+      sampleFn = s || false;
+    } catch (e) {
+      sampleFn = false;
+    }
+    return sampleFn;
+  }
+
+  async function generateProblem() {
+    if (busy) return;
+    busy = true;
+    $("newBtn").disabled = true;
+    $("genStatus").textContent = "AI가 새 문제를 만드는 중…";
+    try {
+      const s = await ensureSample();
+      if (!s) {
+        $("genStatus").textContent = "이 환경에서는 AI 문제 출제를 쓸 수 없습니다. 대화창에서 문제를 받아 주세요.";
+        return;
+      }
+      const expr = $("exprInput").value.trim() || "By the time ~ / had already";
+      const level = $("levelSel").value;
+      const res = await s(buildPrompt(expr, level), { cache: false, modelTier: "quick" });
+      const data = parseJSON(res.text);
+      if (!data.ko || !data.model) throw new Error("형식 오류");
+      current = {
+        level: Number(level),
+        ko: data.ko,
+        example: data.example || "",
+        model: data.model,
+        pit: Array.isArray(data.pit) ? data.pit : []
+      };
+      history.push(current.ko);
+      reviewMode = false;
+      showProblem();
+      $("genStatus").textContent = "";
+    } catch (err) {
+      const code = err && err.code;
+      if (code === "rate_limited") $("genStatus").textContent = "요청이 많습니다. 잠시 후 다시 눌러 주세요.";
+      else if (code === "not_granted") $("genStatus").textContent = "AI 사용 권한이 허용되지 않았습니다.";
+      else $("genStatus").textContent = "문제를 만들지 못했습니다. 다시 시도해 주세요.";
+    } finally {
+      busy = false;
+      $("newBtn").disabled = false;
+    }
+  }
+
+  // ---------- 화면 ----------
+  function showProblem() {
+    revealed = false;
+    $("korean").textContent = current.ko;
+    $("levelBadge").textContent = `Level ${current.level}`;
+    $("input").value = "";
+    $("input").disabled = false;
+    $("micBtn").disabled = !rec;
+    $("revealBtn").disabled = false;
+    $("nextBtn").disabled = true;
+    $("feedback").classList.add("hidden");
+    $("counter").textContent = reviewMode ? "복습 문제" : `문제 ${history.length}`;
+    $("bar").style.width = "0%";
+    updateScore();
+    $("input").focus();
+  }
+
+  function updateScore() {
+    $("score").textContent = answered
+      ? `정답률 ${Math.round((correct / answered) * 100)}% (${correct}/${answered})`
+      : "";
+  }
+
+  function reveal() {
+    if (!current || revealed) return;
+    revealed = true;
+    $("exampleBox").textContent = current.example || "(예문 없음)";
+    $("myAnswer").textContent = $("input").value.trim() || "(입력하지 않음)";
+    $("modelAnswer").textContent = current.model;
+    $("pitfalls").innerHTML = "";
+    current.pit.forEach(p => {
+      const li = document.createElement("li");
+      li.textContent = p;
+      $("pitfalls").appendChild(li);
+    });
+    $("feedback").classList.remove("hidden");
+    $("revealBtn").disabled = true;
+    $("feedback").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function mark(isCorrect) {
+    if (!revealed) return;
+    answered++;
+    if (isCorrect) {
+      correct++;
+      if (reviewMode) wrongPool = wrongPool.filter(p => p !== current);
+    } else if (!reviewMode && !wrongPool.includes(current)) {
+      wrongPool.push(current);
+    }
+    $("okBtn").disabled = true;
+    $("ngBtn").disabled = true;
+    $("nextBtn").disabled = false;
+    updateScore();
+  }
+
+  $("newBtn").onclick = () => { reviewMode = false; generateProblem(); };
+  $("revealBtn").onclick = reveal;
+  $("okBtn").onclick = () => mark(true);
+  $("ngBtn").onclick = () => mark(false);
+  $("nextBtn").onclick = () => {
+    $("okBtn").disabled = false;
+    $("ngBtn").disabled = false;
+    if (reviewMode) {
+      if (!wrongPool.length) { $("korean").textContent = "틀린 문제를 모두 맞혔습니다!"; $("input").disabled = true; $("revealBtn").disabled = true; $("nextBtn").disabled = true; return; }
+      current = wrongPool[0];
+      showProblem();
+    } else {
+      generateProblem();
+    }
+  };
+  $("reviewBtn").onclick = () => {
+    if (!wrongPool.length) { $("genStatus").textContent = "틀린 문제가 아직 없습니다."; return; }
+    reviewMode = true;
+    current = wrongPool[0];
+    showProblem();
+  };
+  $("clearBtn").onclick = () => { $("input").value = ""; };
+
+  // ---------- 음성 입력 ----------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, listening = false;
+  if (!SR) {
+    $("micBtn").disabled = true;
+    $("micStatus").textContent = "이 브라우저에서는 음성 입력을 지원하지 않습니다. 텍스트로 입력해 주세요.";
+  } else {
+    rec = new SR();
+    rec.lang = "en-US";
+    rec.interimResults = true;
+    rec.continuous = false;
+    let base = "";
+    rec.onstart = () => {
+      listening = true;
+      $("micBtn").textContent = "⏹ 듣는 중… (눌러서 멈추기)";
+      $("micStatus").textContent = "영어로 말해 보세요.";
+      base = $("input").value.trim() ? $("input").value.trim() + " " : "";
+    };
+    rec.onresult = e => {
+      let finalT = "", interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) finalT += t; else interim += t;
+      }
+      if (finalT) base += finalT.trim() + " ";
+      $("input").value = (base + interim).trim();
+    };
+    rec.onerror = e => {
+      $("micStatus").textContent = e.error === "not-allowed"
+        ? "마이크 권한이 필요합니다. 브라우저에서 허용해 주세요."
+        : "음성 인식 오류: " + e.error;
+    };
+    rec.onend = () => {
+      listening = false;
+      $("micBtn").textContent = "🎤 음성으로 말하기";
+    };
+    $("micBtn").onclick = () => {
+      if (listening) rec.stop();
+      else { try { rec.start(); } catch (err) {} }
+    };
+  }
+</script>
+</body>
+</html>
