@@ -68,22 +68,28 @@ AU.defaultPlaybackRate=r;AU.playbackRate=r;AU.preservesPitch=true;AU.webkitPrese
 const p=AU.play();if(p&&p.catch)p.catch(fail)};next()}
 
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let REC=null,RECON=false;
-function micUI(on,msg){const b=document.getElementById('mic'),m=document.getElementById('micst');if(b){b.classList.toggle('on',on);b.textContent=on?'⏹ 듣는 중… (누르면 중지)':'🎤 음성으로 입력'}if(m)m.textContent=msg||''}
-function stopRec(){if(REC){const r=REC;REC=null;r.onresult=r.onerror=r.onend=null;try{r.abort()}catch(e){}}RECON=false;micUI(false)}
+let REC=null,WANT=false,RT=0,LASTRES=0,FAILS=0,IDLE=0;
+function micUI(on,msg){const b=document.getElementById('mic'),m=document.getElementById('micst');if(b){b.classList.toggle('on',on);b.textContent=on?'⏹ 음성 입력 끄기':'🎤 음성으로 입력'}if(m)m.textContent=msg||''}
+function stopRec(msg){WANT=false;clearTimeout(RT);clearInterval(IDLE);if(REC){const r=REC;REC=null;r.onstart=r.onresult=r.onerror=r.onend=null;try{r.abort()}catch(e){}}micUI(false,msg||'')}
+function recStart(){
+if(!WANT)return;const t=document.getElementById('in');if(!t||t.readOnly){stopRec();return}
+const r=new SR();r.lang='en-US';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+const base=t.value.trim();let got=false,fatal='';
+r.onstart=()=>{micUI(true,'🎤 듣는 중… 말이 끊겨도 계속 인식해요 (끄려면 버튼을 누르세요)')};
+r.onresult=e=>{got=true;LASTRES=Date.now();FAILS=0;let fin='',it='';for(let i=0;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=(fin?' ':'')+x[0].transcript.trim();else it+=x[0].transcript}
+const txt=[base,fin,it.trim()].filter(Boolean).join(' ');t.value=txt;S.ans[S.i]=txt;S.warn=false;upd()};
+r.onerror=e=>{const m={'not-allowed':'마이크 권한이 꺼져 있어요. 설정에서 이 사이트의 마이크를 허용해 주세요.','service-not-allowed':'음성 인식이 꺼져 있어요. 아이폰은 설정 → 일반 → 키보드 → 받아쓰기 활성화를 확인해 주세요.','audio-capture':'마이크를 찾을 수 없어요.'};if(m[e.error])fatal=m[e.error]};
+r.onend=()=>{if(REC!==r)return;REC=null;if(fatal){stopRec(fatal);return}if(!WANT)return;
+if(!got){FAILS++;if(FAILS>=6){stopRec('음성 인식이 계속 끊겨서 멈췄어요. 버튼을 눌러 다시 시작해 주세요.');return}}
+RT=setTimeout(recStart,got?120:400)};
+REC=r;try{r.start()}catch(e){REC=null;FAILS++;if(FAILS>=6)stopRec('음성 인식을 시작하지 못했어요. 페이지를 새로고침한 뒤 다시 눌러 주세요.');else RT=setTimeout(recStart,500)}}
 function toggleMic(){
-if(RECON&&REC){try{REC.stop()}catch(e){}return}
+if(WANT){stopRec();return}
 const t=document.getElementById('in');if(!t||t.readOnly)return;
 if(!SR){micUI(false,'이 브라우저는 음성 인식을 지원하지 않아요. 아이폰은 Safari, 안드로이드는 Chrome에서 열어 주세요.');return}
-stopAll();S.loop=false;
-const r=new SR();r.lang='en-US';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
-const base=t.value.trim();let err='';
-r.onstart=()=>{RECON=true;micUI(true,'말씀하세요…')};
-r.onresult=e=>{let fin='',it='';for(let i=0;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=(fin?' ':'')+x[0].transcript.trim();else it+=x[0].transcript}
-const txt=[base,fin,it.trim()].filter(Boolean).join(' ');t.value=txt;S.ans[S.i]=txt;S.warn=false;upd()};
-r.onerror=e=>{const m={'not-allowed':'마이크 권한이 꺼져 있어요. 설정에서 이 사이트의 마이크를 허용해 주세요.','service-not-allowed':'음성 인식이 꺼져 있어요. 아이폰은 설정 → 일반 → 키보드 → 받아쓰기 활성화를 확인해 주세요.','no-speech':'음성이 들리지 않았어요. 다시 눌러서 말해 보세요.','audio-capture':'마이크를 찾을 수 없어요.','network':'인터넷 연결을 확인해 주세요.'};if(e.error!=='aborted')err=m[e.error]||('음성 인식 오류: '+e.error)};
-r.onend=()=>{if(REC===r)REC=null;RECON=false;micUI(false,err);try{upd()}catch(e){}};
-REC=r;try{r.start()}catch(e){REC=null;micUI(false,'음성 인식을 시작하지 못했어요. 잠시 후 다시 눌러 주세요.')}}
+stopAll();S.loop=false;WANT=true;FAILS=0;LASTRES=Date.now();recStart();
+IDLE=setInterval(()=>{if(WANT&&Date.now()-LASTRES>60000)stopRec('1분 동안 말이 없어 마이크를 껐어요.')},5000)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&WANT)stopRec()});
 function speak(t,r,loop){stopAll();const id=SPK;if(engine()==='online')speakOnline(t,r,loop,id);else speakBrowser(t,r,loop,id)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(b)speak(b.dataset.say,.85)});
 if(TTS)speechSynthesis.onvoiceschanged=()=>{try{vsel()}catch(e){}};
