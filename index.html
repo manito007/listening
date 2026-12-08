@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8">
+<html lang="ko"><head>
+<meta name="referrer" content="no-referrer"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>영어 받아쓰기 · Dictation</title>
 <style>
@@ -52,15 +53,16 @@ function pick0(){const v=speechSynthesis.getVoices();return v.find(x=>x.lang==='
 const MOB=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const AU=new Audio();AU.preload='auto';AU.setAttribute('playsinline','');
 let SPK=0;
+function setEng(m){const e=document.getElementById('eng');if(e)e.textContent=m}
 function savedV(){try{return localStorage.getItem('dvoice')}catch(e){return null}}
 function engine(){const n=savedV();if(n==='online')return'online';if(n)return TTS?'browser':'online';if(MOB)return'online';if(TTS){loadV();if(VOICES.length)return'browser'}return'online'}
-function stopAll(){SPK++;AU.onended=null;AU.onerror=null;try{AU.pause()}catch(e){}try{if(TTS)speechSynthesis.cancel()}catch(e){}}
+function stopAll(){SPK++;AU.onended=null;AU.onerror=null;AU.onplaying=null;try{AU.pause()}catch(e){}try{if(TTS)speechSynthesis.cancel()}catch(e){}}
 function chunk(t){const out=[];let cur='';t.replace(/\s+/g,' ').trim().split(/(?<=[,;:.?!])\s+/).forEach(p=>{if((cur+' '+p).trim().length<=180)cur=(cur+' '+p).trim();else{if(cur)out.push(cur);cur=p;while(cur.length>180){let k=cur.lastIndexOf(' ',180);if(k<50)k=180;out.push(cur.slice(0,k));cur=cur.slice(k).trim()}}});if(cur)out.push(cur);return out}
-function speakBrowser(t,r,loop,id){if(!TTS)return;const u=new SpeechSynthesisUtterance(t);const v=pick();u.lang=v?v.lang:'en-US';u.rate=r;if(v)u.voice=v;u.onend=()=>{if(loop&&S.loop&&!S.res&&id===SPK)setTimeout(()=>{if(id===SPK&&S.loop)speak(t,r,true)},700)};speechSynthesis.cancel();setTimeout(()=>{if(id!==SPK)return;try{speechSynthesis.resume()}catch(e){}speechSynthesis.speak(u)},80)}
+function speakBrowser(t,r,loop,id){if(!TTS)return;const u=new SpeechSynthesisUtterance(t);const v=pick();setEng('📱 지금 재생: 기기 기본 음성 ('+(v?v.name:'기본')+')');u.lang=v?v.lang:'en-US';u.rate=r;if(v)u.voice=v;u.onend=()=>{if(loop&&S.loop&&!S.res&&id===SPK)setTimeout(()=>{if(id===SPK&&S.loop)speak(t,r,true)},700)};speechSynthesis.cancel();setTimeout(()=>{if(id!==SPK)return;try{speechSynthesis.resume()}catch(e){}speechSynthesis.speak(u)},80)}
 function speakOnline(t,r,loop,id){const parts=chunk(t);let k=0;
-const fail=()=>{if(id!==SPK)return;if(TTS)speakBrowser(parts.slice(Math.max(0,k-1)).join(' '),r,loop,id)};
+const fail=()=>{if(id!==SPK)return;setEng('⚠️ 온라인 음성 연결 실패 → 기기 기본 음성으로 대체됨');if(TTS)speakBrowser(parts.slice(Math.max(0,k-1)).join(' '),r,loop,id)};
 const next=()=>{if(id!==SPK)return;if(k>=parts.length){if(loop&&S.loop&&!S.res)setTimeout(()=>{if(id===SPK&&S.loop)speak(t,r,true)},700);return}
-AU.onended=next;AU.onerror=fail;
+AU.onended=next;AU.onerror=fail;AU.onplaying=()=>{if(id===SPK)setEng('🌐 지금 재생: 온라인 AI 음성')};
 AU.src='https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&total=1&idx=0&textlen='+parts[k].length+'&q='+encodeURIComponent(parts[k]);k++;
 AU.defaultPlaybackRate=r;AU.playbackRate=r;AU.preservesPitch=true;AU.webkitPreservesPitch=true;
 const p=AU.play();if(p&&p.catch)p.catch(fail)};next()}
@@ -73,7 +75,7 @@ app.innerHTML=`<h1>🎧 영어 받아쓰기</h1><p class=mu>음성만 듣고 한
 
 <div class=card><h2>1. 지문</h2><textarea id=src spellcheck=false>${esc(S.src)}</textarea><div class=mu id=sc>${n}문장</div></div>
 <div class=card><h2>2. 난이도</h2><div class=row>${Object.keys(LV).map(k=>`<button class="lv ${S.lv===k?'on':''}" onclick="S.lv='${k}';home()">${LV[k][0]} · ${LV[k][1]}<small>${LV[k][2]}</small></button>`).join('')}</div></div>
-<div class=card><h2>🔊 음성</h2><div class=row><select id=vs style="flex:1;min-width:180px;font:inherit;padding:9px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx)"></select><button onclick="vtest()">미리듣기</button></div><p class=mu style="margin:8px 0 0">폰에서는 “온라인 AI 음성”이 가장 안정적이에요(인터넷 필요). PC는 이름에 Natural·Online이 붙은 음성이 자연스러워요. 고른 음성은 저장됩니다.</p></div>
+<div class=card><h2>🔊 음성</h2><div class=row><select id=vs style="flex:1;min-width:180px;font:inherit;padding:9px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx)"></select><button onclick="vtest()">미리듣기</button></div><div class=mu id=eng style="margin-top:6px;font-size:13px"></div><p class=mu style="margin:8px 0 0">폰에서는 “온라인 AI 음성”이 가장 안정적이에요(인터넷 필요). PC는 이름에 Natural·Online이 붙은 음성이 자연스러워요. 고른 음성은 저장됩니다.</p></div>
 <div class=card><h2>3. 한글 해석·표현 가져오기 (선택)</h2><p class=mu style="margin:0 0 8px">새 지문의 번역·표현 해설·TOEIC 문제를 Claude에게 한 번에 받아 붙여넣으세요. (채점 자체는 지문만 바꾸면 바로 맞춰집니다.)</p><button onclick="cp()">① Claude 요청문 복사</button><textarea id=cj rows=3 placeholder="② Claude가 준 JSON을 여기에 붙여넣기" style="font-size:13px;margin-top:8px"></textarea><div class=row style="margin-top:8px"><button onclick="imp()">③ 적용</button><span id=cm class=mu>${Object.keys(CK.ko).length?`적용 중: 번역 ${Object.keys(CK.ko).length}문장 · 표현 ${CK.ex.length}개`:''}</span></div></div>
 <div class=row><button class="pri play" onclick="go()">시작하기</button><button class=play onclick="S.prev='home';notes()">📒 표현 노트</button><button class=play onclick="quiz()">📝 TOEIC 문제 (${(CK.q||[]).length})</button>${wrong.length?`<button onclick="retest()">오답노트 재시험 (${wrong.length})</button><button onclick="if(S.cw){wrong=[];saveW();S.cw=0;home()}else{S.cw=1;this.textContent='한 번 더 누르면 비웁니다'}">오답노트 비우기</button>`:''}</div>`;
 $('#src').oninput=e=>{S.src=e.target.value;$('#sc').textContent=split(S.src).length+'문장'};vsel()}
@@ -84,7 +86,7 @@ function hint(s){if(S.lv==='hard'||S.lv==='expert')return'';return s.split(' ').
 function study(){const L=LV[S.lv],ex=S.lv==='expert',h=hint(S.sents[S.i]);
 app.innerHTML=`<div class="row sp"><span class="row"><button id=hm onclick="goHome()">🏠 홈</button><button onclick="S.prev='study';notes()">📒 노트</button><span class=badge>${L[0]} · ${L[1]}</span></span><b id=cnt></b></div><div class=bar><i id=pb></i></div>
 <div class=card>${h?`<div class=hint>${h}</div>`:''}
-<div class=row><button class="pri play" id=pl onclick="play()">▶ 재생</button><button id=lp onclick="S.loop=!S.loop;if(!S.loop)stopAll();else play();upd()" ${ex?'disabled':''}>🔁 반복</button><button onclick="stopAll()">■ 정지</button><span class=mu id=pi></span></div>
+<div class=row><button class="pri play" id=pl onclick="play()">▶ 재생</button><button id=lp onclick="S.loop=!S.loop;if(!S.loop)stopAll();else play();upd()" ${ex?'disabled':''}>🔁 반복</button><button onclick="stopAll()">■ 정지</button><span class=mu id=pi></span></div><div class=mu id=eng style="font-size:12px;margin-top:4px"></div>
 <div class=row style="margin:10px 0"><span class=mu>속도</span>${[.75,1,1.25,1.5].map(r=>`<button class="sr ${S.rate===r&&!ex?'on':''}" data-r="${r}" ${ex?'disabled':''} onclick="S.rate=${r};upd()">${r}x</button>`).join('')}</div>
 <textarea id=in rows=3 placeholder="들리는 문장을 영어로 입력하세요 (Enter: 채점 / 다음 문장)" autocapitalize=off autocorrect=off autocomplete=off spellcheck=false lang=en inputmode=text></textarea>${ex?'':'<div class=row style="margin-top:10px"><button class=pri id=g1 onclick="one()">✔ 이 문장 채점</button></div>'}<div id=fb></div></div>
 <div class="row sp"><button onclick="mv(-1)" id=pv>← 이전</button><button onclick="mv(1)" id=nx>다음 →</button></div>
@@ -229,8 +231,9 @@ function qpick(i,k,b){QA[i]=k;[...b.parentNode.children].forEach(x=>x.classList.
 function qdraw(done){const Q=CK.q,sc=done?QA.filter((a,i)=>a===Q[i].a).length:0;
 app.innerHTML=`<div class="row sp"><button onclick="home()">🏠 홈</button><b>📝 TOEIC 스타일 문제</b></div><details class=card><summary style="cursor:pointer">📄 지문 보기</summary><p style="font-size:15px">${esc(S.src)}</p></details>${done?`<div class="card stat"><div><b>${sc}/${Q.length}</b>점수</div><div><b>${Math.round(sc/Q.length*100)}%</b>정답률</div></div>`:''}${Q.map((q,i)=>`<div class=card><b>${i+1}. ${esc(q.q)}</b>${q.t?` <span class=pill>${esc(q.t)}</span>`:''}<div style="margin-top:8px">${q.o.map((o,k)=>{const sel=QA[i]===k,ok=done&&k===q.a,bad=done&&sel&&k!==q.a;return `<button class="${sel?'on':''}" style="display:block;width:100%;text-align:left;margin:6px 0;${ok?'border-color:var(--ok);color:var(--ok);font-weight:600;':''}${bad?'border-color:var(--bad);color:var(--bad);':''}${done?'pointer-events:none;':''}" onclick="qpick(${i},${k},this)">(${'ABCD'[k]}) ${esc(o)}</button>`}).join('')}</div>${done?`<div class=mu style="margin-top:6px">정답 (${'ABCD'[q.a]}) · ${esc(q.x||'')}</div>`:''}</div>`).join('')}<div class=row>${done?`<button class="pri play" onclick="quiz()">다시 풀기</button>`:`<button class="pri play" onclick="qdraw(true);window.scrollTo(0,0)">제출하고 채점</button>`}</div>`}
 let VOICES=[];
-function vscore(v){const n=v.name;let s=0;if(/Natural/i.test(n))s+=100;if(/Online/i.test(n))s+=50;if(/Premium/i.test(n))s+=60;if(/Enhanced/i.test(n))s+=40;if(/Aria|Jenny|Guy|Sonia|Libby|Ava|Allison|Samantha|Siri|Google US/i.test(n))s+=30;if(/en[-_]US/i.test(v.lang))s+=10;if(/David|Zira|Mark|compact/i.test(n))s-=20;return s}
-function loadV(){if(TTS)VOICES=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)).sort((a,b)=>vscore(b)-vscore(a))}
+function vscore(v){const n=v.name;let s=0;if(/Natural/i.test(n))s+=100;if(/Online/i.test(n))s+=50;if(/Premium/i.test(n))s+=60;if(/Enhanced/i.test(n))s+=40;if(/Ava|Zoe|Evan|Nicky|Allison|Susan|Tom/i.test(n))s+=20;if(/Aria|Jenny|Guy|Sonia|Libby|Ava|Allison|Samantha|Siri|Google US/i.test(n))s+=30;if(/en[-_]US/i.test(v.lang))s+=10;if(/David|Zira|Mark|compact/i.test(n))s-=20;return s}
+const BAD=/Bad News|Good News|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Fred|Ralph|Junior|Kathy|Albert|Jester|Organ|Superstar|Trinoids|Whisper|Zarvox|Hysterical|Deranged|Princess|Agnes|Bruce|Vicki|Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley/i;
+function loadV(){if(!TTS)return;const seen={};VOICES=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)&&!BAD.test(v.name)&&!seen[v.name+v.lang]&&(seen[v.name+v.lang]=1)).sort((a,b)=>vscore(b)-vscore(a))}
 function pick(){loadV();let n=null;try{n=localStorage.getItem('dvoice')}catch(e){}return VOICES.find(v=>v.name===n)||VOICES[0]}
 function vsel(){const s=$('#vs');if(!s)return;loadV();const cur=pick(),on=engine()==='online';s.innerHTML='<option value="online" '+(on?'selected':'')+'>🌐 온라인 AI 음성 (폰 권장)</option>'+VOICES.map(v=>`<option value="${esc(v.name)}" ${!on&&cur&&cur.name===v.name?'selected':''}>${esc(v.name)} (${v.lang})</option>`).join('');s.onchange=()=>{try{localStorage.setItem('dvoice',s.value)}catch(e){}vtest()}}
 function vtest(){speak('Hello! This is how I sound. Please listen carefully and write down what you hear.',1)}
