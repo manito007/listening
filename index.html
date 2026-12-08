@@ -56,7 +56,7 @@ let SPK=0;
 function setEng(m){const e=document.getElementById('eng');if(e)e.textContent=m}
 function savedV(){try{return localStorage.getItem('dvoice')}catch(e){return null}}
 function engine(){const n=savedV();if(n==='online')return'online';if(n)return TTS?'browser':'online';if(MOB)return'online';if(TTS){loadV();if(VOICES.length)return'browser'}return'online'}
-function stopAll(){SPK++;AU.onended=null;AU.onerror=null;AU.onplaying=null;try{AU.pause()}catch(e){}try{if(TTS)speechSynthesis.cancel()}catch(e){}}
+function stopAll(){SPK++;try{stopRec()}catch(e){}AU.onended=null;AU.onerror=null;AU.onplaying=null;try{AU.pause()}catch(e){}try{if(TTS)speechSynthesis.cancel()}catch(e){}}
 function chunk(t){const out=[];let cur='';t.replace(/\s+/g,' ').trim().split(/(?<=[,;:.?!])\s+/).forEach(p=>{if((cur+' '+p).trim().length<=180)cur=(cur+' '+p).trim();else{if(cur)out.push(cur);cur=p;while(cur.length>180){let k=cur.lastIndexOf(' ',180);if(k<50)k=180;out.push(cur.slice(0,k));cur=cur.slice(k).trim()}}});if(cur)out.push(cur);return out}
 function speakBrowser(t,r,loop,id){if(!TTS)return;const u=new SpeechSynthesisUtterance(t);const v=pick();setEng('📱 지금 재생: 기기 기본 음성 ('+(v?v.name:'기본')+')');u.lang=v?v.lang:'en-US';u.rate=r;if(v)u.voice=v;u.onend=()=>{if(loop&&S.loop&&!S.res&&id===SPK)setTimeout(()=>{if(id===SPK&&S.loop)speak(t,r,true)},700)};speechSynthesis.cancel();setTimeout(()=>{if(id!==SPK)return;try{speechSynthesis.resume()}catch(e){}speechSynthesis.speak(u)},80)}
 function speakOnline(t,r,loop,id){const parts=chunk(t);let k=0;
@@ -66,6 +66,24 @@ AU.onended=next;AU.onerror=fail;AU.onplaying=()=>{if(id===SPK)setEng('🌐 지�
 AU.src='https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&total=1&idx=0&textlen='+parts[k].length+'&q='+encodeURIComponent(parts[k]);k++;
 AU.defaultPlaybackRate=r;AU.playbackRate=r;AU.preservesPitch=true;AU.webkitPreservesPitch=true;
 const p=AU.play();if(p&&p.catch)p.catch(fail)};next()}
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let REC=null,RECON=false;
+function micUI(on,msg){const b=document.getElementById('mic'),m=document.getElementById('micst');if(b){b.classList.toggle('on',on);b.textContent=on?'⏹ 듣는 중… (누르면 중지)':'🎤 음성으로 입력'}if(m)m.textContent=msg||''}
+function stopRec(){if(REC){const r=REC;REC=null;r.onresult=r.onerror=r.onend=null;try{r.abort()}catch(e){}}RECON=false;micUI(false)}
+function toggleMic(){
+if(RECON&&REC){try{REC.stop()}catch(e){}return}
+const t=document.getElementById('in');if(!t||t.readOnly)return;
+if(!SR){micUI(false,'이 브라우저는 음성 인식을 지원하지 않아요. 아이폰은 Safari, 안드로이드는 Chrome에서 열어 주세요.');return}
+stopAll();S.loop=false;
+const r=new SR();r.lang='en-US';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+const base=t.value.trim();let err='';
+r.onstart=()=>{RECON=true;micUI(true,'말씀하세요…')};
+r.onresult=e=>{let fin='',it='';for(let i=0;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=(fin?' ':'')+x[0].transcript.trim();else it+=x[0].transcript}
+const txt=[base,fin,it.trim()].filter(Boolean).join(' ');t.value=txt;S.ans[S.i]=txt;S.warn=false;upd()};
+r.onerror=e=>{const m={'not-allowed':'마이크 권한이 꺼져 있어요. 설정에서 이 사이트의 마이크를 허용해 주세요.','service-not-allowed':'음성 인식이 꺼져 있어요. 아이폰은 설정 → 일반 → 키보드 → 받아쓰기 활성화를 확인해 주세요.','no-speech':'음성이 들리지 않았어요. 다시 눌러서 말해 보세요.','audio-capture':'마이크를 찾을 수 없어요.','network':'인터넷 연결을 확인해 주세요.'};if(e.error!=='aborted')err=m[e.error]||('음성 인식 오류: '+e.error)};
+r.onend=()=>{if(REC===r)REC=null;RECON=false;micUI(false,err);try{upd()}catch(e){}};
+REC=r;try{r.start()}catch(e){REC=null;micUI(false,'음성 인식을 시작하지 못했어요. 잠시 후 다시 눌러 주세요.')}}
 function speak(t,r,loop){stopAll();const id=SPK;if(engine()==='online')speakOnline(t,r,loop,id);else speakBrowser(t,r,loop,id)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(b)speak(b.dataset.say,.85)});
 if(TTS)speechSynthesis.onvoiceschanged=()=>{try{vsel()}catch(e){}};
@@ -88,7 +106,7 @@ app.innerHTML=`<div class="row sp"><span class="row"><button id=hm onclick="goHo
 <div class=card>${h?`<div class=hint>${h}</div>`:''}
 <div class=row><button class="pri play" id=pl onclick="play()">▶ 재생</button><button id=lp onclick="S.loop=!S.loop;if(!S.loop)stopAll();else play();upd()" ${ex?'disabled':''}>🔁 반복</button><button onclick="stopAll()">■ 정지</button><span class=mu id=pi></span></div><div class=mu id=eng style="font-size:12px;margin-top:4px"></div>
 <div class=row style="margin:10px 0"><span class=mu>속도</span>${[.75,1,1.25,1.5].map(r=>`<button class="sr ${S.rate===r&&!ex?'on':''}" data-r="${r}" ${ex?'disabled':''} onclick="S.rate=${r};upd()">${r}x</button>`).join('')}</div>
-<textarea id=in rows=3 placeholder="들리는 문장을 영어로 입력하세요 (Enter: 채점 / 다음 문장)" autocapitalize=off autocorrect=off autocomplete=off spellcheck=false lang=en inputmode=text></textarea>${ex?'':'<div class=row style="margin-top:10px"><button class=pri id=g1 onclick="one()">✔ 이 문장 채점</button></div>'}<div id=fb></div></div>
+<textarea id=in rows=3 placeholder="들리는 문장을 영어로 입력하세요 (Enter: 채점 / 다음 문장)" autocapitalize=off autocorrect=off autocomplete=off spellcheck=false lang=en inputmode=text></textarea><div class=row style="margin-top:10px"><button id=mic onclick="toggleMic()">🎤 음성으로 입력</button>${ex?'':'<button class=pri id=g1 onclick="one()">✔ 이 문장 채점</button>'}</div><div class=mu id=micst style="font-size:13px;margin-top:6px"></div><div id=fb></div></div>
 <div class="row sp"><button onclick="mv(-1)" id=pv>← 이전</button><button onclick="mv(1)" id=nx>다음 →</button></div>
 <div class=row style="margin-top:14px"><button class="pri play" onclick="submit()">제출하고 채점</button><span class=no id=wr></span></div>`;
 const t=$('#in');t.value=S.ans[S.i]||'';showFb();t.oninput=()=>{S.ans[S.i]=t.value;S.warn=false;upd()};
@@ -100,7 +118,7 @@ $('#lp').classList.toggle('on',S.loop);document.querySelectorAll('.sr').forEach(
 $('#pv').disabled=S.i===0;$('#nx').disabled=S.i===n-1;$('#wr').textContent=S.warn?`빈 문장 ${n-d}개가 있어요. 한 번 더 누르면 제출됩니다.`:''}
 function play(){const ex=S.lv==='expert';if(ex&&(S.plays[S.i]||0)>=2)return;S.plays[S.i]=(S.plays[S.i]||0)+1;speak(S.sents[S.i],ex?1:S.rate,S.loop&&!ex);upd()}
 function mv(d){stopAll();S.loop=false;S.i=Math.max(0,Math.min(S.sents.length-1,S.i+d));study()}
-function showFb(){const r=S.one[S.i],t=$('#in'),g=$('#g1');if(!r){t.readOnly=false;if(g)g.disabled=false;$('#fb').innerHTML='';return}t.readOnly=true;if(g)g.disabled=true;$('#fb').innerHTML=item(r)+'<div class=row style="margin-top:10px"><button onclick="S.one[S.i]=null;showFb();$(\'#in\').focus()">✏️ 수정해서 다시 채점</button>'+(S.i<S.sents.length-1?'<button class=pri onclick="mv(1)">다음 문장 →</button>':'')+'</div>'}
+function showFb(){const r=S.one[S.i],t=$('#in'),g=$('#g1'),mc=$('#mic');if(mc)mc.disabled=!!r;if(!r){t.readOnly=false;if(g)g.disabled=false;$('#fb').innerHTML='';return}t.readOnly=true;if(g)g.disabled=true;$('#fb').innerHTML=item(r)+'<div class=row style="margin-top:10px"><button onclick="S.one[S.i]=null;showFb();$(\'#in\').focus()">✏️ 수정해서 다시 채점</button>'+(S.i<S.sents.length-1?'<button class=pri onclick="mv(1)">다음 문장 →</button>':'')+'</div>'}
 function one(){const u=S.ans[S.i]||'';if(!u.trim()){$('#fb').innerHTML='<p class=no>먼저 문장을 입력하세요.</p>';return}stopAll();S.loop=false;const r=gr(S.sents[S.i],u);S.one[S.i]=r;const x=wrong.indexOf(r.s);if(r.ok){if(x>=0)wrong.splice(x,1)}else if(x<0)wrong.push(r.s);saveW();showFb();upd()}
 const EX=[
 ['turn down','turn(s|ed|ing)? down','거절하다 / (소리·온도를) 줄이다','The hotel turned down my reservation.'],
